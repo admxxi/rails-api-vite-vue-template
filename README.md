@@ -46,7 +46,7 @@ bundle install
 bin/rails db:create db:migrate
 bin/rails server                          # API on :3000
 bundle exec sidekiq -C config/sidekiq.yml # worker
-cd frontend && yarn install && yarn dev   # frontend on :5173
+cd frontend && yarn install && yarn dev   # frontend on :5174
 ```
 
 ## Tests and quality gates
@@ -71,10 +71,14 @@ Versioned under `/api/v1`. Authentication is a JWT returned in the `Authorizatio
 POST   /api/v1/auth/sign_up
 POST   /api/v1/auth/sign_in
 DELETE /api/v1/auth/sign_out
+GET    /api/v1/auth/google_oauth2            # starts Google sign in (browser redirect)
+GET    /api/v1/auth/google_oauth2/callback   # Google returns here
 GET    /api/v1/me
 PATCH  /api/v1/me
 GET    /up                    # health check
 ```
+
+**Google sign in.** The frontend links to `/api/v1/auth/google_oauth2`. After Google approves, the API redirects to `FRONTEND_URL/auth/callback#token=<jwt>` (or `#error=oauth_failed`), and the frontend stores the token. In Google Cloud Console, create an OAuth client (Web application) and add the authorized redirect URI `http://localhost:3000/api/v1/auth/google_oauth2/callback`. An existing password account is linked only when Google reports the email as verified.
 
 Errors share one shape: `{ "error": "message", "details": ... }`. Status codes: `401` unauthenticated, `404` missing, `422` validation, `502` upstream provider failed.
 
@@ -105,7 +109,9 @@ External data sources follow the provider/repository pattern: one facade per int
 | `DB_HOST`, `DB_PORT`, `DB_USERNAME`, `DB_PASSWORD` | Dev and test database |
 | `REDIS_URL` | Sidekiq |
 | `DEVISE_JWT_SECRET_KEY` | JWT signing secret |
-| `FRONTEND_URL` | CORS allowed origin |
+| `FRONTEND_URL` | Frontend address (scheme, domain, port): CORS origin, Google sign-in redirect target, Vite dev port. Default `http://localhost:5174` |
+| `API_URL` | API address (scheme, domain, port): Google callback base and allowed dev host. Default `http://localhost:3000` |
+| `GOOGLE_OAUTH_CLIENT_ID`, `GOOGLE_OAUTH_CLIENT_SECRET` | Google sign in |
 | `RAILS_MASTER_KEY` | Credentials |
 | `RAILS_MAX_THREADS`, `SIDEKIQ_CONCURRENCY` | Concurrency |
 | `RAILS_LOG_LEVEL` | Log level |

@@ -281,6 +281,12 @@ Devise.setup do |config|
   # Add a new OmniAuth provider. Check the wiki for more information on setting
   # up on your models and hooks.
   # config.omniauth :github, 'APP_ID', 'APP_SECRET', scope: 'user,public_repo'
+  config.omniauth :google_oauth2,
+                  ENV.fetch("GOOGLE_OAUTH_CLIENT_ID", nil),
+                  ENV.fetch("GOOGLE_OAUTH_CLIENT_SECRET", nil),
+                  scope: "email,profile",
+                  prompt: "select_account",
+                  full_host: Rails.configuration.x.api_url
 
   # ==> Warden configuration
   # If you want to use other strategies, that are not supported by Devise, or
@@ -304,6 +310,7 @@ Devise.setup do |config|
   # When using OmniAuth, Devise cannot automatically set OmniAuth path,
   # so you need to do it manually. For the users scope, it would be:
   # config.omniauth_path_prefix = '/my_engine/users/auth'
+  config.omniauth_path_prefix = "/api/v1/auth"
 
   # ==> Hotwire/Turbo configuration
   # When using Devise with Hotwire/Turbo, the http status for error responses

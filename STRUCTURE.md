@@ -187,7 +187,7 @@ One facade, many interchangeable providers, automatic fallback:
 
 ## 7. Frontend
 
-- Vue 3 `<script setup lang="ts">`; Vite dev server on `5173`.
+- Vue 3 `<script setup lang="ts">`; Vite dev server on `5174`.
 - Layers: `View → store/composable → service → API`. No raw `fetch` in components.
 - `services/api.ts` adds the `Authorization` header, handles `401`, and supports JSON and `FormData`.
 - Type every API response in `src/types`; keep `vue-tsc --noEmit` clean.
@@ -232,7 +232,7 @@ docker compose --profile test run --rm api-test bundle exec rspec
 | `REDIS_URL` | Sidekiq |
 | `DEVISE_JWT_SECRET_KEY` | JWT signing secret |
 | `GOOGLE_OAUTH_CLIENT_ID` / `GOOGLE_OAUTH_CLIENT_SECRET` | Social login (optional) |
-| `FRONTEND_URL` | CORS allowed origin |
+| `FRONTEND_URL` / `API_URL` | Public addresses of the frontend and the API (scheme, domain, port) |
 | `RAILS_MASTER_KEY` | Credentials |
 | `RAILS_MAX_THREADS` / `SIDEKIQ_CONCURRENCY` | Concurrency |
 | `RAILS_LOG_LEVEL` | `info` in dev; `debug` shows SQL |
