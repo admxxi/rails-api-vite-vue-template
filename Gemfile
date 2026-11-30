@@ -16,12 +16,7 @@ gem "blueprinter"
 
 # Background jobs
 gem "sidekiq"
-gem "sidekiq-throttled"
 gem "redis"
-
-# HTTP client
-gem "faraday"
-gem "faraday-retry"
 
 group :development, :test do
   gem "debug", platforms: %i[ mri windows ], require: "debug/prelude"

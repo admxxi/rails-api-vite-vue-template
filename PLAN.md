@@ -6,7 +6,7 @@ Status: `[ ]` todo · `[~]` in progress · `[x]` done
 
 ## Phase 0 — Foundation
 
-- [x] 0.1 Rails 8 API-only scaffold (Postgres, Sidekiq, Devise + JWT, Blueprinter, Faraday, RSpec) per `STRUCTURE.md`
+- [x] 0.1 Rails 8 API-only scaffold (Postgres, Sidekiq, Devise + JWT, Blueprinter, RSpec) per `STRUCTURE.md`
 - [x] 0.2 Vue 3 + Vite + TS frontend skeleton (router, Pinia, `services/api.ts`)
 - [x] 0.3 Docker Compose, Caddy proxy, Procfiles, CI workflow
 - [ ] 0.4 Verify the stack boots: `docker compose up`, `db:migrate`, commit `db/schema.rb`, run the test profile

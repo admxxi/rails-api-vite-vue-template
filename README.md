@@ -22,7 +22,6 @@ Domain notes live in the Obsidian vault under `Projects/...`
 | Jobs | Sidekiq + Redis |
 | Auth | Devise + devise-jwt |
 | Serialization | Blueprinter |
-| HTTP client | Faraday + faraday-retry |
 | Tests | RSpec, FactoryBot, Faker, shoulda-matchers, WebMock, VCR |
 | Quality | RuboCop (rails-omakase), Brakeman, bundler-audit |
 | Frontend | Vue 3, Vite, TypeScript, Pinia, vue-router (`/frontend`) |
@@ -30,7 +29,7 @@ Domain notes live in the Obsidian vault under `Projects/...`
 
 ## Getting started
 
-Requirements: Docker, or Ruby 4.0.10 with Node 22, pnpm, PostgreSQL 16 and Redis 7.
+Requirements: Docker, or Ruby 4.0.10 with Node 22, Yarn, PostgreSQL 16 and Redis 7.
 
 ```bash
 cp .env.example .env        # fill in the values, see Environment variables
@@ -47,7 +46,7 @@ bundle install
 bin/rails db:create db:migrate
 bin/rails server                          # API on :3000
 bundle exec sidekiq -C config/sidekiq.yml # worker
-cd frontend && pnpm install && pnpm dev   # frontend on :5173
+cd frontend && yarn install && yarn dev   # frontend on :5173
 ```
 
 ## Tests and quality gates
@@ -59,7 +58,7 @@ bundle exec rspec                                    # or locally
 bin/rubocop
 bin/brakeman
 bin/bundler-audit
-cd frontend && pnpm exec vue-tsc --noEmit -p tsconfig.app.json
+cd frontend && yarn vue-tsc --noEmit -p tsconfig.app.json
 ```
 
 CI runs the same checks on every pull request.

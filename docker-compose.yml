@@ -1,54 +1,72 @@
 name: rails-api-vite-vue-template
 
-x-api: &api
+x-rails: &rails
   build:
     context: .
     dockerfile: dev.Dockerfile
+  image: rails-api-vite-vue-template-dev
   volumes:
     - .:/rails
-    - bundle:/usr/local/bundle
-  env_file: .env
-  environment: &api-env
+    - bundle_cache:/usr/local/bundle
+  env_file:
+    - .env
+  environment: &rails-env
+    RAILS_ENV: development
     DB_HOST: db
+    DB_PORT: 5432
+    DB_USERNAME: postgres
+    DB_PASSWORD: postgres
     REDIS_URL: redis://redis:6379/0
+  depends_on:
+    db:
+      condition: service_healthy
+    redis:
+      condition: service_healthy
 
 services:
   db:
-    image: postgres:16
+    image: postgres:16-alpine
     environment:
-      POSTGRES_PASSWORD: ${DB_PASSWORD:-postgres}
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: rails_api_vite_vue_template_development
     volumes:
-      - pgdata:/var/lib/postgresql/data
-    ports:
-      - "5432:5432"
+      - postgres_data:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U postgres"]
-      interval: 5s
-      retries: 10
+      test: ["CMD-SHELL", "pg_isready -U postgres -d rails_api_vite_vue_template_development"]
+      interval: 3s
+      timeout: 3s
+      retries: 5
+      start_period: 3s
 
   redis:
-    image: redis:7
-    ports:
-      - "6379:6379"
+    image: redis:7-alpine
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 3s
+      timeout: 3s
+      retries: 3
 
   api:
-    <<: *api
+    <<: *rails
     command: foreman start -f Procfile.api
-    depends_on:
-      db: { condition: service_healthy }
-      redis: { condition: service_started }
+    ports:
+      - "3001:3000"
 
   worker:
-    <<: *api
+    <<: *rails
     command: foreman start -f Procfile.worker
-    depends_on:
-      db: { condition: service_healthy }
-      redis: { condition: service_started }
 
   web:
     image: node:22-slim
     working_dir: /app
-    command: sh -c "corepack enable && pnpm install && pnpm dev --host 0.0.0.0"
+    command: sh -c "yarn install && yarn dev --host 0.0.0.0"
+    ports:
+      - "5173:5173"
+    environment:
+      API_URL: http://api:3000
     volumes:
       - ./frontend:/app
       - node_modules:/app/node_modules
@@ -56,31 +74,49 @@ services:
 
   proxy:
     image: caddy:2-alpine
-    volumes:
-      - ./Caddyfile:/etc/caddy/Caddyfile
     ports:
       - "3000:80"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile
     depends_on: [api, web]
 
+  # Isolated test stack (profile "test"): own throwaway Postgres, no dev data.
+  #   docker compose --profile test up -d api-test
+  #   docker compose exec api-test bundle exec rspec
   db-test:
+    image: postgres:16-alpine
     profiles: [test]
-    image: postgres:16
     environment:
+      POSTGRES_USER: postgres
       POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: rails_api_vite_vue_template_test
     tmpfs:
       - /var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d rails_api_vite_vue_template_test"]
+      interval: 3s
+      timeout: 3s
+      retries: 5
 
   api-test:
-    <<: *api
+    <<: *rails
     profiles: [test]
+    command: sleep infinity
+    tmpfs:
+      - /rails/log
+      - /rails/tmp
     environment:
-      <<: *api-env
+      <<: *rails-env
       RAILS_ENV: test
       DB_HOST: db-test
-    command: bundle exec rspec
-    depends_on: [db-test]
+    depends_on:
+      db-test:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
 
 volumes:
-  pgdata:
-  bundle:
+  postgres_data:
+  redis_data:
+  bundle_cache:
   node_modules:

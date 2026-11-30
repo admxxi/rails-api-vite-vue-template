@@ -15,10 +15,9 @@ Companion document: `STACK.md` (guidelines, quality gates, workflow).
 | Language        | Ruby 4.0.10+                                                              |
 | Framework       | Rails 8.x, **API-only** (`config.api_only = true`, time zone `UTC`)       |
 | Database        | PostgreSQL 16                                                             |
-| Background jobs | Sidekiq + Redis, `sidekiq-throttled` for rate-limited calls               |
+| Background jobs | Sidekiq + Redis                                                           |
 | Auth            | Devise + devise-jwt (+ OmniAuth for social login, optional)               |
 | Serialization   | Blueprinter                                                               |
-| HTTP client     | Faraday + faraday-retry                                                   |
 | Tests           | RSpec, FactoryBot, Faker, shoulda-matchers, WebMock, VCR, DatabaseCleaner |
 | Quality         | RuboCop (rails-omakase), Brakeman, bundler-audit                          |
 | Frontend        | Vue 3 + Vite + TypeScript (+ Vuetify), in `/frontend`                     |
@@ -157,12 +156,11 @@ POST   /api/v1/<resources>/:id/<action>               # 202 when it enqueues a j
 | Queue | Weight | Typical use |
 |---|---|---|
 | `default` | 3 | general work |
-| `<io_bound>` | 2 | external-API calls, throttled |
+| `<io_bound>` | 2 | external-API calls |
 | `<heavy>` | 2 | long CPU/IO jobs (imports, reports) |
 | `mailers` | 1 | email |
 
 - Workers take IDs, never objects, and are safe to run twice.
-- Rate-limited providers use `sidekiq-throttled`.
 - Recurring work = a `schedule_*` worker that fans out one job per record, triggered by `config/schedule`
   (supercronic) in the worker container.
 - Specs stub `perform_async`; test logic with `Worker.new.perform(...)`.

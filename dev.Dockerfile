@@ -7,7 +7,7 @@ RUN apt-get update -qq && \
 
 WORKDIR /rails
 COPY Gemfile Gemfile.lock ./
-RUN bundle install
+RUN gem install foreman && bundle install
 
 EXPOSE 3000
 CMD ["foreman", "start", "-f", "Procfile.api"]
