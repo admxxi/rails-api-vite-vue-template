@@ -1,0 +1,2 @@
+sidekiq: bundle exec sidekiq -C config/sidekiq.yml
+cron: supercronic config/schedule
