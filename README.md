@@ -113,6 +113,7 @@ External data sources follow the provider/repository pattern: one facade per int
 | `API_URL` | API address (scheme, domain, port): Google callback base and allowed dev host. Default `http://localhost:3000` |
 | `GOOGLE_OAUTH_CLIENT_ID`, `GOOGLE_OAUTH_CLIENT_SECRET` | Google sign in |
 | `SKIP_GOOGLE_AUTH` | Set to `true` in development to skip Google and sign in as a fake `dev@example.com` user (found or created). Refuses to boot in production |
+| `ALLOWED_EMAILS` | Comma-separated emails allowed to sign up and log in (Google and password), case-insensitive. Blank means everyone. Removing an email also locks out its existing account |
 | `RAILS_MASTER_KEY` | Credentials |
 | `RAILS_MAX_THREADS`, `SIDEKIQ_CONCURRENCY` | Concurrency |
 | `RAILS_LOG_LEVEL` | Log level |

@@ -69,4 +69,26 @@ RSpec.describe "Google OAuth", type: :request do
     expect(response.location).to start_with(frontend_callback)
     expect(fragment_params).to eq("error" => "oauth_failed")
   end
+
+  context "when ALLOWED_EMAILS does not include the email" do
+    around do |example|
+      ENV["ALLOWED_EMAILS"] = "someone-else@example.com"
+      example.run
+    ensure
+      ENV.delete("ALLOWED_EMAILS")
+    end
+
+    it "does not create an account" do
+      expect { get callback_path }.not_to change(User, :count)
+      expect(fragment_params).to eq("error" => "oauth_failed")
+    end
+
+    it "does not sign in an existing Google account" do
+      create(:user, email: email, provider: "google_oauth2", uid: "google-123")
+
+      get callback_path
+
+      expect(fragment_params).to eq("error" => "oauth_failed")
+    end
+  end
 end
