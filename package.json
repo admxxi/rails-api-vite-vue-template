@@ -1,0 +1,10 @@
+{
+  "name": "rails-api-vite-vue-template",
+  "private": true,
+  "engines": {
+    "node": "22.x"
+  },
+  "scripts": {
+    "heroku-postbuild": "yarn --cwd frontend install --frozen-lockfile --production=false && yarn --cwd frontend build && cp -R frontend/dist/. public/"
+  }
+}

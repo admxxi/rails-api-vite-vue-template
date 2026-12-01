@@ -2,7 +2,6 @@
 import { onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { setToken } from '../../services/api'
-import { googleSignInUrl } from '../../services/auth'
 import { useAuthStore } from '../../stores/auth'
 
 const router = useRouter()

@@ -90,3 +90,8 @@ frontend/dist/
 
 # VCR cassettes may contain data; review before committing
 /public/uploads
+
+# Built frontend copied in by heroku-postbuild
+/public/index.html
+/public/favicon.svg
+/public/icons.svg

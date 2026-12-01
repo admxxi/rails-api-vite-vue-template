@@ -120,6 +120,23 @@ External data sources follow the provider/repository pattern: one facade per int
 
 Every new variable goes into `.env.example` with an empty value. Secrets never enter the repository.
 
+## Deploying to Heroku
+
+One Heroku app serves both the API and the built frontend, so `FRONTEND_URL` and `API_URL` are the same URL.
+
+```
+heroku create
+heroku buildpacks:add heroku/nodejs && heroku buildpacks:add heroku/ruby   # nodejs must come first
+heroku addons:create heroku-postgresql && heroku addons:create heroku-redis
+heroku config:set RAILS_MASTER_KEY=... DEVISE_JWT_SECRET_KEY=$(openssl rand -hex 64) \
+  FRONTEND_URL=https://<app>.herokuapp.com API_URL=https://<app>.herokuapp.com \
+  GOOGLE_OAUTH_CLIENT_ID=... GOOGLE_OAUTH_CLIENT_SECRET=...
+git push heroku main
+heroku ps:scale worker=1
+```
+
+The `Procfile` runs migrations on release, `web` (Puma) and `worker` (Sidekiq). The Node buildpack builds the frontend into `public/` (`heroku-postbuild` in the root `package.json`) and `SpaController` serves it for client routes. Add `https://<app>.herokuapp.com/api/v1/auth/google_oauth2/callback` as an authorized redirect URI in Google Cloud. The `cron` process is not deployed: use the Heroku Scheduler add-on. Never set `SKIP_GOOGLE_AUTH` there.
+
 ## Roadmap
 
 [PLAN.md](PLAN.md) lists the features in build order: access and API base, credit request intake, decision pipeline, data enrichment, scoring, policy and pricing, manual review, audit and compliance, operations, and the back-office frontend.
