@@ -69,4 +69,5 @@ Rails.application.configure do
   config.hosts << "api:3000"
   config.hosts << URI(config.x.api_url).host
   config.hosts << URI(config.x.frontend_url).host # Vite proxy forwards the browser Host header
+  config.hosts << "www.rails-api-vite-vue-template.orb.local"
 end

@@ -59,12 +59,11 @@ services:
     <<: *rails
     command: foreman start -f Procfile.worker
 
-  web:
+  frontend:
     image: node:22-slim
     working_dir: /app
-    command: sh -c "yarn install && yarn dev --host 0.0.0.0"
+    command: sh -c "yarn install && while true; do yarn dev --host 0.0.0.0; echo vite exited, relaunching in 1s; sleep 1; done"
     ports:
-      - "80:80"
       - "5174:5174"
     environment:
       FRONTEND_URL: ${FRONTEND_URL:-http://localhost:5174}
@@ -74,13 +73,13 @@ services:
       - node_modules:/app/node_modules
     depends_on: [api]
 
-  proxy:
+  www:
     image: caddy:2-alpine
     ports:
-      - "8080:80"
+      - "3001:80"
     volumes:
       - ./Caddyfile:/etc/caddy/Caddyfile
-    depends_on: [api, web]
+    depends_on: [api, frontend]
 
   # Isolated test stack (profile "test"): own throwaway Postgres, no dev data.
   #   docker compose --profile test up -d api-test

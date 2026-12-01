@@ -112,6 +112,7 @@ External data sources follow the provider/repository pattern: one facade per int
 | `FRONTEND_URL` | Frontend address (scheme, domain, port): CORS origin, Google sign-in redirect target, Vite dev port. Default `http://localhost:5174` |
 | `API_URL` | API address (scheme, domain, port): Google callback base and allowed dev host. Default `http://localhost:3000` |
 | `GOOGLE_OAUTH_CLIENT_ID`, `GOOGLE_OAUTH_CLIENT_SECRET` | Google sign in |
+| `SKIP_GOOGLE_AUTH` | Set to `true` in development to skip Google and sign in as a fake `dev@example.com` user (found or created). Refuses to boot in production |
 | `RAILS_MASTER_KEY` | Credentials |
 | `RAILS_MAX_THREADS`, `SIDEKIQ_CONCURRENCY` | Concurrency |
 | `RAILS_LOG_LEVEL` | Log level |
