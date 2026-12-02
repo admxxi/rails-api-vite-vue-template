@@ -1,0 +1,451 @@
+#!/usr/bin/env ruby
+# frozen_string_literal: true
+
+require 'open3'
+require 'fileutils'
+require 'pathname'
+
+# ANSI color codes for prettier output
+class String
+  def colorize(color_code)
+    "\e[#{color_code}m#{self}\e[0m"
+  end
+
+  def red
+    colorize(31)
+  end
+
+  def green
+    colorize(32)
+  end
+
+  def yellow
+    colorize(33)
+  end
+
+  def blue
+    colorize(34)
+  end
+
+  def magenta
+    colorize(35)
+  end
+end
+
+# Print header for the script
+puts "🔎 Branch Linting Script 🔎".magenta
+puts "=========================".magenta
+puts
+
+class BranchLinter
+  REQUIRED_GEMS = %w[open3 fileutils pathname]
+
+  def initialize
+    @runners = ["rubocop"]
+    @ruby_files = []
+    @erb_files = []
+    @spec_files = []
+    @all_files = []
+    @other_files = []
+    @git_diff_files = []
+    @staged_files = []
+    @errors_found = false
+    @options = parse_options
+    @fix_counts = {
+      rubocop: { fixed: 0, remaining: 0 },
+      erb_lint: { fixed: 0, remaining: 0 },
+      packwerk: { fixed: 0, remaining: 0 },
+      rspec: { fixed: 0, remaining: 0 }
+    }
+
+  end
+
+  def update_runners
+    if @options[:test]
+      @runners = ["rspec"]
+      puts "Test mode enabled, only running RSpec".blue
+    end
+
+    if @options[:packwerk]
+      @runners << "packwerk"
+    end
+
+    if @options[:brake]
+      @runners << "brakeman"
+    end
+  end
+
+  def parse_options
+    options = Hash.new
+    options[:test] = ARGV.include?("--test") || ARGV.include?("--spec")
+    options[:packwerk] = ARGV.include?("--packwerk")
+    options[:brake] = ARGV.include?("--brake")
+    options[:staged] = ARGV.include?("--staged")
+    options[:fix] = ARGV.include?("--fix")
+    options
+  end
+
+  def mode
+    result = []
+    result << "[FIX]".blue if @options[:fix]
+    result << "[STAGED]".yellow if @options[:staged]
+    result << "[PACKWERK]".blue if @options[:packwerk]
+    result << "[BRAKEMAN]".blue if @options[:brake]
+    result = ["[TEST]".green] if @options[:test]
+    result << "[DEFAULT]".green if result.empty?
+    result.join(' + ')
+  end
+
+  def run
+    update_runners
+    puts "Mode: #{mode}"
+    install_dependencies
+    if check_dependencies.any?
+      puts "❌ Failed to install #{check_dependencies.join(',')} gems".red
+      exit 1
+    end
+    check_branch_exists
+    get_changed_files
+    get_staged_files if @options[:staged]
+    print_files
+    run_rubocop if @ruby_files.any? && @runners.include?("rubocop")
+    run_brakeman if @runners.include?("brakeman")
+    run_packwerk if @ruby_files.any? && @runners.include?("packwerk")
+    run_packwerk_update_todo if @ruby_files.any? && @runners.include?("packwerk")
+    run_spec if @spec_files.any? && @runners.include?("rspec")
+    print_summary
+    exit 1 if @errors_found
+  end
+
+  private
+
+  def install_dependencies
+    puts "🔧 Installing dependencies...".blue
+
+    missing_gems = check_dependencies
+
+    if missing_gems.any?
+      puts "📦 Installing missing gems: #{missing_gems.join(', ')}".yellow
+
+      missing_gems.each do |gem_name|
+        puts "\nInstalling #{gem_name}...".yellow
+        stdout, stderr, status = Open3.capture3("bundle add #{gem_name} --group development,test")
+
+        if status.success?
+          puts "✅ Successfully installed #{gem_name}".green
+        else
+          puts "❌ Failed to install #{gem_name}: #{stderr}".red
+          puts "You may need to manually install it with: gem install or bundle add #{gem_name}".yellow
+          exit 1
+        end
+      end
+    else
+      puts "✅ All required gems are already installed".green
+    end
+
+    puts
+  end
+
+  def check_dependencies
+    REQUIRED_GEMS.reject do |gem_name|
+      require gem_name
+      true
+    rescue LoadError
+      false
+    end
+  end
+
+  def check_branch_exists
+    stdout, stderr, status = Open3.capture3("git show-ref --quiet origin/main")
+
+    unless status.success?
+      puts "❌ Error: 'origin/main' branch does not exist.".red
+      puts "Please fetch it or create a 'main' branch.".yellow
+      exit 1
+    end
+
+    puts "✅ Main branch exists".green
+  end
+
+  def get_changed_files
+    puts "\n🔄 Getting changed files...".blue
+
+    stdout, stderr, status = Open3.capture3("git diff --name-only origin/main...HEAD")
+
+    unless status.success?
+      puts "❌ Error getting changed files: #{stderr}".red
+      exit 1
+    end
+
+    @git_diff_files = stdout.split("\n").map(&:strip).reject(&:empty?)
+
+    @ruby_files << @git_diff_files.select { |file| file.end_with?('.rb') && File.exist?(file) }
+    @erb_files << @git_diff_files.select { |file| file.end_with?('.erb', '.html.erb') && File.exist?(file) }
+    @spec_files << @git_diff_files.select { |file| file.end_with?('_spec.rb') && File.exist?(file) }
+    @other_files << (@git_diff_files - @ruby_files - @erb_files - @spec_files)
+  end
+
+  def get_staged_files
+    stdout, stderr, status = Open3.capture3("git status --porcelain")
+
+    unless status.success?
+      puts "❌ Error getting staged files: #{stderr}".red
+      exit 1
+    end
+
+    # Filter only staged files (those starting with 'A', 'M', 'R', 'C', or 'D' followed by a space)
+    # Format of git status --porcelain is:
+    # XY PATH where X is the staged status and Y is the unstaged status
+    @staged_files = stdout.split("\n")
+      .select { |line| line.match(/^[AM]/) }
+      .map { |line| line[3..-1].strip }
+      .reject(&:empty?)
+      .select { |file| File.exist?(file) } # Only include files that exist (not deleted)
+
+    @ruby_files << @staged_files.select { |file| file.end_with?('.rb') && File.exist?(file) }
+    @erb_files << @staged_files.select { |file| file.end_with?('.erb', '.html.erb') && File.exist?(file) }
+    @spec_files << @staged_files.select { |file| file.end_with?('_spec.rb') && File.exist?(file) }
+    @other_files << (@staged_files - @ruby_files - @erb_files - @spec_files)
+  end
+
+  def print_files
+    remove_duplicates
+    remove_excluded_files
+    @all_files = @ruby_files + @erb_files + @spec_files
+    puts "Found #{@all_files.count} changed files"
+    puts "#{@ruby_files.count} Ruby files, #{@erb_files.count} ERB files, #{@spec_files.count} Spec files, #{@other_files.count} other files"
+    @all_files.each { |file| puts " - #{file}" }
+  end
+
+  def remove_excluded_files
+    exclusions = [
+      'db/schema.rb',
+      'db/migrate/',
+      'config/',
+      'vendor/',
+      'node_modules/',
+      'bin/',
+      'script/',
+      'log/',
+      'tmp/'
+    ]
+    exclusions.each do |exclusion|
+      @ruby_files.reject! { |file| file.start_with?(exclusion) }
+      @erb_files.reject! { |file| file.start_with?(exclusion) }
+      @other_files.reject! { |file| file.start_with?(exclusion) }
+    end
+  end
+
+  def remove_duplicates
+    @ruby_files.flatten!.uniq!
+    @erb_files.flatten!.uniq!
+    @spec_files.flatten!.uniq!
+    @other_files.flatten!.uniq!
+  end
+
+  def run_rubocop
+    puts "🔍 Running RuboCop...".blue
+
+    # First run without fixing to get the number of issues and formatted output
+    rubocop_files = @ruby_files.join(' ')
+    stdout_check, stderr_check, status_check = Open3.capture3("bundle exec rubocop --format json #{rubocop_files}")
+
+    if status_check.success?
+      puts "✅ RuboCop passed with no offenses".green
+      return
+    end
+
+    if stdout_check.strip.empty?
+      puts "❌ RuboCop failed to run:".red
+      puts stderr_check unless stderr_check.strip.empty?
+      @errors_found = true
+      return
+    end
+
+    # Parse JSON output
+    require 'json'
+    begin
+      result = JSON.parse(stdout_check)
+      initial_offense_count = result["summary"]["offense_count"].to_i
+      @fix_counts[:rubocop][:remaining] = initial_offense_count
+
+      # Display a concise error report
+      puts "❌ RuboCop found #{initial_offense_count} issues:".red
+
+      # Group offenses by file
+      offenses_by_file = {}
+
+      result["files"].each do |file_result|
+        path = file_result["path"]
+        offenses = file_result["offenses"]
+
+        next if offenses.empty?
+
+        offenses_by_file[path] = offenses
+      end
+
+      # Print offenses in a concise format
+      offenses_by_file.each do |file, offenses|
+        puts "\n📄 #{file}".yellow
+
+        offenses.each do |offense|
+          line = offense["location"]["line"]
+          message = offense["message"]
+          cop_name = offense["cop_name"]
+
+          puts "  Line #{line}: [#{cop_name}] #{message}"
+        end
+      end
+
+      @errors_found = true if @options[:fix] == false
+    rescue => e
+      puts "Warning: Could not parse RuboCop JSON output: #{e.message}".yellow
+      puts stdout_check unless stdout_check.strip.empty?
+      puts stderr_check unless stderr_check.strip.empty?
+      @errors_found = true
+    end
+
+    # Run with auto-correct if fix option is enabled
+    if @options[:fix]
+      puts "\nAttempting to fix issues...".blue
+
+      stdout_fix, stderr_fix, status_fix = Open3.capture3("bundle exec rubocop -A --format json #{rubocop_files}")
+
+      # Parse JSON output again to get remaining offenses
+      begin
+        result = JSON.parse(stdout_fix)
+        fixed_count = 0
+        result["files"].each do |file_result|
+          file_result["offenses"].each do |offense|
+            fixed_count += 1 if offense["corrected"] == true
+          end
+        end
+        remaining_offense_count = result["summary"]["offense_count"].to_i - fixed_count
+        @fix_counts[:rubocop][:fixed] = fixed_count
+        @fix_counts[:rubocop][:remaining] = remaining_offense_count
+
+        if remaining_offense_count > 0
+          puts "🔧 Fixed #{fixed_count} RuboCop issues, #{remaining_offense_count} remaining".yellow
+
+          # Display remaining issues in the same concise format
+          puts "\nRemaining issues:".yellow
+
+          # Group offenses by file
+          offenses_by_file = {}
+
+          result["files"].each do |file_result|
+            path = file_result["path"]
+            offenses = file_result["offenses"]
+
+            next if offenses.empty?
+
+            offenses_by_file[path] = offenses
+          end
+
+          # Print offenses in a concise format
+          offenses_by_file.each do |file, offenses|
+            puts "\n📄 #{file}"
+
+            offenses.each do |offense|
+              line = offense["location"]["line"]
+              message = offense["message"]
+              cop_name = offense["cop_name"]
+
+              puts "  Line #{line}: [#{cop_name}] #{message}"
+            end
+          end
+
+          @errors_found = true
+        else
+          puts "✅ Fixed all (#{fixed_count} issues)".green
+        end
+      rescue => e
+        puts "Warning: Could not parse RuboCop JSON output: #{e.message}".yellow
+        puts stdout_fix
+        @errors_found = true
+      end
+    end
+  end
+
+  # Brakeman analyses the whole application, so it runs regardless of which files changed.
+  def run_brakeman
+    puts "\n🔒 Running Brakeman security scan...".blue
+
+    stdout, stderr, status = Open3.capture3("bin/brakeman --no-pager -q")
+
+    if status.success?
+      puts "✅ Brakeman found no security warnings".green
+    else
+      @errors_found = true
+      puts "❌ Brakeman found security issues:".red
+      puts stdout unless stdout.strip.empty?
+      puts stderr unless stderr.strip.empty?
+    end
+  end
+
+  def run_packwerk
+    puts "\n🔍 Running Packwerk...".blue
+
+    stdout, stderr, status = Open3.capture3("bundle exec packwerk check")
+
+    if status.success?
+      puts "✅ Packwerk passed with no violations".green
+    else
+      @errors_found = true
+      puts "❌ Packwerk found violations:".red
+      puts stdout
+
+      if @options[:fix]
+        puts "⚠️ Note: Packwerk violations cannot be fixed automatically. You need to fix them manually.".yellow
+      end
+    end
+  end
+
+  def run_packwerk_update_todo
+    puts "\n🔍 Running Packwerk Update Todo...".blue
+
+    stdout, stderr, status = Open3.capture3("bundle exec packwerk update-todo")
+
+    if status.success?
+      puts "✅ Packwerk Update Todo passed with no violations".green
+    else
+      @errors_found = true
+      puts "❌ Packwerk Update Todo found violations:".red
+      puts stdout
+    end
+  end
+
+  def run_spec
+    puts "\n🧪 Running RSpec tests for changed spec files...".blue
+
+    spec_files = @spec_files.join(' ')
+    stdout, stderr, status = Open3.capture3("RAILS_ENV=test bundle exec rspec #{spec_files} --format documentation")
+
+    if status.success?
+      puts "✅ All specs passed successfully".green
+    else
+      @errors_found = true
+      puts "❌ Some specs failed:".red
+      puts stdout
+    end
+  end
+
+  def print_summary
+    puts "\n📊 Linting Summary 📊".magenta
+    puts "====================".magenta
+
+    if @errors_found
+      if @options[:fix]
+        puts "❌ Some issues were found and attempts were made to fix them.".yellow
+        puts "   Some issues may require manual fixing.".yellow
+      else
+        puts "❌ Issues found, please fix them before committing or run with --fix to attempt automatic fixes.".red
+      end
+    else
+      puts "✅ All checks passed successfully!".green
+    end
+  end
+end
+
+# Run the linter
+BranchLinter.new.run

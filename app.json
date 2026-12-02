@@ -1,0 +1,21 @@
+{
+  "name": "rails-api-vite-vue-template",
+  "buildpacks": [
+    { "url": "heroku/nodejs" },
+    { "url": "heroku/ruby" }
+  ],
+  "addons": ["heroku-postgresql", "heroku-redis"],
+  "env": {
+    "DEVISE_JWT_SECRET_KEY": { "generator": "secret" },
+    "RAILS_MASTER_KEY": { "description": "Contents of config/master.key" },
+    "FRONTEND_URL": { "description": "Public URL of this app, e.g. https://my-app.herokuapp.com" },
+    "API_URL": { "description": "Same value as FRONTEND_URL (the API serves the built frontend)" },
+    "GOOGLE_OAUTH_CLIENT_ID": { "description": "Google OAuth web client ID" },
+    "GOOGLE_OAUTH_CLIENT_SECRET": { "description": "Google OAuth web client secret" },
+    "ALLOWED_EMAILS": { "description": "Comma-separated emails allowed to log in; blank allows everyone", "required": false }
+  },
+  "formation": {
+    "web": { "quantity": 1 },
+    "worker": { "quantity": 1 }
+  }
+}

@@ -16,4 +16,7 @@ Rails.application.routes.draw do
       resource :me, only: %i[show update], controller: "users"
     end
   end
+
+  get "*path", to: "spa#index",
+      constraints: ->(req) { req.format.html? && !req.path.start_with?("/api/", "/up") }
 end
