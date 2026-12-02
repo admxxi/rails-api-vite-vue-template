@@ -1,0 +1,7 @@
+#!/usr/bin/env bash
+# Runs the RSpec suite in the isolated api-test container. Extra args go to rspec,
+# e.g. bin/local/test spec/services
+set -euo pipefail
+cd "$(dirname "$0")/../.."
+
+exec docker compose --profile test run --rm api-test bundle exec rspec "$@"
