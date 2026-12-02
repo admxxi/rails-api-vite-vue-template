@@ -1,5 +1,8 @@
 Rails.application.routes.draw do
-  devise_for :users, skip: :all
+  devise_for :users,
+             path: "api/v1",
+             only: :omniauth_callbacks,
+             controllers: { omniauth_callbacks: "api/v1/auth/omniauth_callbacks" }
   get "up" => "rails/health#show", as: :rails_health_check
 
   namespace :api do

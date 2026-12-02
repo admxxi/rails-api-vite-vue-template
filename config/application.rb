@@ -36,5 +36,15 @@ module RailsApiViteVueTemplate
     # Middleware like session, flash, cookies can be added back manually.
     # Skip views, helpers and assets when generating a new resource.
     config.api_only = true
+
+    # OmniAuth keeps its `state` in a session cookie during the Google redirect;
+    # the API itself stays stateless (JWT).
+    config.session_store :cookie_store, key: "_rails_api_vite_vue_template_session", same_site: :lax
+    config.middleware.use ActionDispatch::Cookies
+    config.middleware.use config.session_store, config.session_options
+
+    # Public addresses (scheme + domain + port) of the two apps. Blank counts as unset.
+    config.x.frontend_url = (ENV["FRONTEND_URL"].presence || "http://localhost:5174").chomp("/")
+    config.x.api_url = (ENV["API_URL"].presence || "http://localhost:3000").chomp("/")
   end
 end

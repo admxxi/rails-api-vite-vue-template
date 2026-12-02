@@ -1,3 +1,4 @@
+require "devise/jwt/test_helpers"
 module AuthHelpers
   def auth_headers_for(user)
     headers = { "Accept" => "application/json", "Content-Type" => "application/json" }

@@ -9,6 +9,7 @@ gem "bootsnap", require: false
 # Auth
 gem "devise"
 gem "devise-jwt"
+gem "omniauth-google-oauth2"
 
 # API
 gem "rack-cors"
